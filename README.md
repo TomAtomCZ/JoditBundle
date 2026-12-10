@@ -59,6 +59,8 @@ tom_atom_jodit:
     default_config: null
     # The fields add the styles and scripts of the editor (once per page); false = call {{ jodit_assets() }} yourself
     include_assets: true
+    # Look of the dark theme: "dark" of Jodit (gray) or "darker" (black, the colors of the dark scheme of EasyAdmin)
+    dark_theme: dark
     file_browser:
         enabled: true
         root: '%kernel.project_dir%/public/uploads/jodit'
@@ -103,8 +105,8 @@ $builder
 * options are merged recursively: objects (e.g. `controls`) are merged, lists (e.g. `buttons`) are replaced
 * the defaults offer the functions of the full CKEditor 4 toolbar; the `browseServer` button opens the file browser
   and inserts the chosen files (images as images, other files as links, around the selected text if any)
-* the editor follows the language of the page (`<html lang>`, the locale of the request) and its light or dark theme;
-  `theme: default` or `theme: dark` in the options fixes it
+* the editor follows the language of the page (`<html lang>`, the locale of the request) and its light or dark theme
+  (see [Themes](#themes)); `theme: default` or `theme: dark` in the options fixes it
 * empty editors save an empty string (not `<p><br></p>`), the changes made in the HTML source view are saved too
 * a required empty field shows the message in the editor (the textarea itself is hidden)
 
@@ -150,6 +152,30 @@ document.addEventListener('jodit:init', (e) => {
 
 `window.TomAtomJodit.editors` are the started editors, `window.TomAtomJodit.init(element)` starts the editors inside
 the element.
+
+### Themes:
+
+The editor has the light theme on light pages and the dark theme on dark pages: EasyAdmin (`body.ea-dark-scheme`),
+Bootstrap (`data-bs-theme="dark"` of `<body>` or `<html>`). It switches with the page.
+
+* `dark_theme: darker` makes the dark theme black with the colors of the dark scheme of EasyAdmin, instead of the gray of
+  Jodit (`public/css/jodit-darker.css`, added by `jodit_assets()` after the styles of Jodit)
+* both themes take their colors from CSS variables, redefine them in the CSS of your app to change them, e.g. the dark
+  theme (with the `html` in the selector to override `jodit-darker.css` too):
+
+```css
+html .jodit_theme_dark,
+html .jodit-dialog_theme_dark {
+    --jd-dark-toolbar-color: #222;          /* toolbar and status bar */
+    --jd-dark-background-color: #222;       /* editor, popups */
+    --jd-dark-icon-color: #fff;
+    --jd-dark-text-color: #fff;
+    --jd-color-border: #525252;
+}
+```
+
+  The variables are listed in `public/jodit/jodit.min.css` (`:root`, `--jd-dark-*` for the dark theme) and in
+  `public/css/jodit-darker.css`. The editable area of the default iframe mode is styled by the `iframeStyle` option.
 
 ### File browser and security:
 

@@ -46,6 +46,11 @@ class TomAtomJoditBundle extends AbstractBundle
                     ->info('Whether the fields add the styles and scripts of the editor, otherwise call {{ jodit_assets() }} in the layout')
                     ->defaultTrue()
                 ->end()
+                ->enumNode('dark_theme')
+                    ->info('Look of the dark theme (dark pages, the "dark" theme option): "dark" of Jodit (gray) or "darker" (black, the colors of the dark scheme of EasyAdmin)')
+                    ->values(['dark', 'darker'])
+                    ->defaultValue('dark')
+                ->end()
                 ->arrayNode('file_browser')
                     ->info('Uploads and the file browser of the editor')
                     ->addDefaultsIfNotSet()
@@ -186,7 +191,7 @@ class TomAtomJoditBundle extends AbstractBundle
             ->tag('twig.extension');
 
         $services->set('tom_atom_jodit.twig.runtime', JoditRuntime::class)
-            ->args([service('assets.packages')->nullOnInvalid()])
+            ->args([service('assets.packages')->nullOnInvalid(), $config['dark_theme']])
             ->tag('twig.runtime')
             ->tag('kernel.reset', ['method' => 'reset']);
     }

@@ -1,0 +1,110 @@
+/*
+ * The "darker" theme of TomAtom\JoditBundle (tom_atom_jodit.dark_theme: darker): the dark theme of Jodit in the
+ * colors of the dark scheme of EasyAdmin, black instead of gray. Included after jodit.min.css by jodit_assets().
+ *
+ * Jodit takes the colors of its dark theme from the CSS variables below. To change them, redefine them in the CSS of
+ * your app with a more specific selector, e.g.:
+ *
+ *   html .jodit_theme_dark, html .jodit-dialog_theme_dark { --jd-dark-toolbar-color: #222; }
+ */
+
+/* The editor, its popups (link, image…) and dialogs (file browser, image editor…) */
+.jodit_theme_dark,
+.jodit-dialog_theme_dark {
+    --jd-dark-toolbar-color: #262626;           /* toolbar and status bar */
+    --jd-dark-background-color: #262626;        /* editor, popups, tabs */
+    --jd-dark-background-darknes: #171717;      /* dialogs */
+    --jd-dark-background-ligher: #404040;       /* hovered buttons */
+    --jd-dark-border-color: #404040;
+    --jd-dark-text-color: #e5e5e5;
+    --jd-dark-text-color-opacity80: rgba(229, 229, 229, .8);
+    --jd-dark-text-color-opacity50: rgba(229, 229, 229, .5);
+    --jd-dark-icon-color: #e5e5e5;
+    --jd-dark-toolbar-seperator-color1: #171717;    /* inputs of forms */
+    --jd-dark-toolbar-seperator-color2: #404040;    /* borders of the inputs */
+    --jd-dark-toolbar-seperator-color3: #404040;    /* buttons of forms */
+    --jd-dark-toolbar-seperator-color-opacity80: rgba(64, 64, 64, .8);
+    --jd-color-border: #404040;                     /* borders, toolbar rows, separators */
+    --jd-color-button-background-hover: #404040;
+    --jd-color-background-button-hover: #404040;    /* hovered folders of the file browser */
+    --jd-color-button-background-hover-opacity40: rgba(255, 255, 255, .12);    /* pressed buttons (bold…) */
+    --jd-color-button-background-hover-opacity60: rgba(255, 255, 255, .18);
+}
+
+/* Hovered buttons: Jodit makes their icon and text the background color, keep them light on the dark hover */
+.jodit_theme_dark .jodit-toolbar-button,
+.jodit_theme_dark .jodit-toolbar-select,
+.jodit_theme_dark .jodit-ui-button,
+.jodit-dialog_theme_dark .jodit-toolbar-button,
+.jodit-dialog_theme_dark .jodit-toolbar-select,
+.jodit-dialog_theme_dark .jodit-ui-button {
+    --jd-dark-background-color: var(--jd-dark-text-color);
+}
+
+/* Inputs dark like the inputs of the page (Jodit makes them white or light gray, with light text) */
+:is(.jodit_theme_dark, .jodit-dialog_theme_dark) :is(.jodit-ui-input, .jodit-ui-select, .jodit-ui-text-area) {
+    --jd-color-dark: var(--jd-dark-icon-color);     /* icons of the inputs */
+}
+
+:is(.jodit_theme_dark, .jodit-dialog_theme_dark) :is(
+    .jodit-ui-input__wrapper, .jodit-ui-input__input,
+    .jodit-ui-select__wrapper, .jodit-ui-select__input,
+    .jodit-ui-text-area__wrapper, .jodit-ui-text-area__input,
+    .jodit-input, .jodit-select
+) {
+    background-color: var(--jd-dark-toolbar-seperator-color1);
+    border-color: var(--jd-dark-toolbar-seperator-color2);
+    color: var(--jd-dark-text-color);
+}
+
+/* Secondary buttons ("Unlink", "Add folder"…): light gray in Jodit, with the light text of the dark theme */
+:is(.jodit_theme_dark, .jodit-dialog_theme_dark) :is(
+    .jodit-ui-button_variant_default, .jodit-toolbar-button_variant_default,
+    .jodit-ui-button_variant_secondary, .jodit-toolbar-button_variant_secondary
+) {
+    background-color: var(--jd-dark-toolbar-seperator-color3);
+    color: var(--jd-dark-text-color);
+}
+
+:is(.jodit_theme_dark, .jodit-dialog_theme_dark) :is(
+    .jodit-ui-button_variant_default, .jodit-toolbar-button_variant_default,
+    .jodit-ui-button_variant_secondary, .jodit-toolbar-button_variant_secondary
+) svg {
+    fill: var(--jd-dark-icon-color);
+    stroke: var(--jd-dark-icon-color);
+}
+
+:is(.jodit_theme_dark, .jodit-dialog_theme_dark) :is(
+    .jodit-ui-button_variant_default, .jodit-toolbar-button_variant_default,
+    .jodit-ui-button_variant_secondary, .jodit-toolbar-button_variant_secondary
+):hover:not([disabled]) {
+    background-color: #525252;
+    color: var(--jd-dark-text-color);
+}
+
+/* The active tab (Upload | Server | URL of the image popup…): white in Jodit, with light icons */
+:is(.jodit_theme_dark, .jodit-dialog_theme_dark) .jodit-tabs__buttons {
+    --jd-color-background-default: var(--jd-dark-background-ligher);
+    --jd-color-text-icons: var(--jd-dark-icon-color);
+    --jd-dark-toolbar-color: var(--jd-dark-text-color);
+}
+
+/* File browser: the panel of the folders like the editor, the selected file not light gray with white text */
+.jodit-dialog_theme_dark .jodit-file-browser-tree {
+    --jd-color-background-filebrowser-folders: var(--jd-dark-background-color);
+}
+
+.jodit-dialog_theme_dark .jodit-file-browser-tree__item {
+    border-bottom-color: var(--jd-color-border);
+}
+
+.jodit-dialog_theme_dark .jodit-file-browser-files {
+    --jd-color-border-active: var(--jd-dark-background-ligher);
+    --jd-info-background: var(--jd-dark-background-darknes);
+}
+
+/* Name, size and date of the files: dark like the dialog (light with dark text in Jodit) */
+.jodit-dialog_theme_dark .jodit-file-browser-files__item-info {
+    color: var(--jd-dark-text-color);
+    text-shadow: none;
+}

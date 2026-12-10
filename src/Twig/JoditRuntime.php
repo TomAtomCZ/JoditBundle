@@ -12,6 +12,8 @@ class JoditRuntime implements RuntimeExtensionInterface, ResetInterface
         'bundles/tomatomjodit/jodit/jodit.min.css',
         'bundles/tomatomjodit/css/jodit-field.css',
     ];
+    /** The "darker" theme (dark_theme: darker), it redefines the colors of the dark theme of Jodit */
+    public const DARKER_STYLESHEET = 'bundles/tomatomjodit/css/jodit-darker.css';
     public const SCRIPTS = [
         'bundles/tomatomjodit/jodit/jodit.min.js',
         'bundles/tomatomjodit/js/jodit-field.js',
@@ -19,8 +21,10 @@ class JoditRuntime implements RuntimeExtensionInterface, ResetInterface
 
     private bool $rendered = false;
 
-    public function __construct(private readonly ?Packages $packages = null)
-    {
+    public function __construct(
+        private readonly ?Packages $packages = null,
+        private readonly string $darkTheme = 'dark',
+    ) {
     }
 
     /**
@@ -34,8 +38,13 @@ class JoditRuntime implements RuntimeExtensionInterface, ResetInterface
         }
         $this->rendered = true;
 
+        $stylesheets = self::STYLESHEETS;
+        if ($this->darkTheme === 'darker') {
+            $stylesheets[] = self::DARKER_STYLESHEET;
+        }
+
         $html = '';
-        foreach (self::STYLESHEETS as $path) {
+        foreach ($stylesheets as $path) {
             $html .= '<link rel="stylesheet" href="' . $this->url($path) . '">';
         }
         foreach (self::SCRIPTS as $path) {
