@@ -1,0 +1,68 @@
+{
+    "name": "tomatom/jodit-bundle",
+    "description": "Jodit rich text editor for Symfony forms (and EasyAdmin), with its own file browser and uploads",
+    "type": "symfony-bundle",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Tom Atom",
+            "email": "tom@tomatom.com"
+        },
+        {
+            "name": "Matěj Votruba",
+            "email": "matej.votruba@depoto.cz"
+        }
+    ],
+    "keywords": [
+        "symfony",
+        "bundle",
+        "jodit",
+        "wysiwyg",
+        "rich text editor",
+        "form type",
+        "file browser",
+        "easyadmin"
+    ],
+    "require": {
+        "php": ">=8.1",
+        "ext-json": "*",
+        "symfony/asset": "^6.4 || ^7.4 || ^8.0",
+        "symfony/form": "^6.4 || ^7.4 || ^8.0",
+        "symfony/filesystem": "^6.4 || ^7.4 || ^8.0",
+        "symfony/framework-bundle": "^6.4 || ^7.4 || ^8.0",
+        "symfony/security-bundle": "^6.4 || ^7.4 || ^8.0",
+        "symfony/security-csrf": "^6.4 || ^7.4 || ^8.0",
+        "symfony/string": "^6.4 || ^7.4 || ^8.0",
+        "symfony/translation-contracts": "^2.5 || ^3.0",
+        "symfony/twig-bundle": "^6.4 || ^7.4 || ^8.0",
+        "twig/twig": "^3.0"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^10.5 || ^11.0 || ^12.0",
+        "symfony/browser-kit": "^6.4 || ^7.4 || ^8.0",
+        "symfony/css-selector": "^6.4 || ^7.4 || ^8.0",
+        "symfony/translation": "^6.4 || ^7.4 || ^8.0"
+    },
+    "suggest": {
+        "ext-gd": "Downscaling of uploaded images, thumbnails, resizing and cropping in the file browser",
+        "ext-exif": "Uploaded photos keep their orientation when they are downscaled"
+    },
+    "autoload": {
+        "psr-4": {
+            "TomAtom\\JoditBundle\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "TomAtom\\JoditBundle\\Tests\\": "tests/"
+        }
+    },
+    "extra": {
+        "branch-alias": {
+            "dev-main": "1.x-dev"
+        }
+    },
+    "config": {
+        "sort-packages": true
+    }
+}

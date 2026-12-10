@@ -1,0 +1,240 @@
+<?php
+
+namespace TomAtom\JoditBundle\Tests\FileBrowser;
+
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\HttpFoundation\File\UploadedFile;
+use TomAtom\JoditBundle\FileBrowser\FileBrowserException;
+use TomAtom\JoditBundle\FileBrowser\FileManager;
+use TomAtom\JoditBundle\FileBrowser\ImageProcessor;
+
+class FileManagerTest extends TestCase
+{
+    private string $directory;
+    private string $root;
+    private FileManager $manager;
+
+    protected function setUp(): void
+    {
+        $this->directory = sys_get_temp_dir() . '/tom-atom-jodit-bundle-test/unit-' . bin2hex(random_bytes(4));
+        $this->root = $this->directory . '/root';
+        $this->manager = new FileManager($this->root, '/files/', ['jpg', 'jpeg', 'png', 'gif', 'pdf', 'txt'], 1024 * 1024, new ImageProcessor(80), 400, 300, 50);
+        // The root is created on the first use
+        $this->manager->listFiles('');
+    }
+
+    protected function tearDown(): void
+    {
+        (new Filesystem())->remove($this->directory);
+    }
+
+    public function testDeniedExtensionsCannotBeAllowed(): void
+    {
+        $manager = new FileManager($this->root, '/files/', ['PHP', 'phtml', 'svg', 'html', '.JPG', 'pdf'], 0, new ImageProcessor());
+
+        self::assertSame(['jpg', 'pdf'], $manager->getAllowedExtensions());
+    }
+
+    #[DataProvider('invalidPaths')]
+    public function testPathsOutsideTheRootAreRejected(string $path): void
+    {
+        mkdir($this->root . '/a');
+
+        $this->expectException(FileBrowserException::class);
+        $this->manager->listFiles($path);
+    }
+
+    public static function invalidPaths(): iterable
+    {
+        yield 'parent' => ['..'];
+        yield 'parent with slash' => ['../'];
+        yield 'nested parent' => ['a/../..'];
+        yield 'backslashes' => ['a\\..\\..'];
+        yield 'null byte' => ["a\0"];
+        yield 'hidden folder' => ['.git'];
+        yield 'thumbnails' => ['_thumbs'];
+        yield 'missing' => ['missing'];
+        yield 'html' => ['<img src=x>'];
+    }
+
+    public function testPathsAreNormalized(): void
+    {
+        mkdir($this->root . '/a/b', 0777, true);
+
+        self::assertSame('a/b', $this->manager->normalizePath('/a//./b/'));
+        self::assertSame('a', $this->manager->normalizePath('a/b/../'));
+        self::assertSame('a/b/', $this->manager->formatPath('a/b'));
+        self::assertSame('', $this->manager->formatPath('/'));
+        self::assertSame('/files/a/b/', $this->manager->getUrl('a/b/'));
+        self::assertSame(['..'], $this->manager->listFolders('a/b'));
+        self::assertSame(['b'], array_values(array_diff($this->manager->listFolders('a'), ['..'])));
+    }
+
+    public function testSymbolicLinksOutsideTheRootAreNotAccessible(): void
+    {
+        mkdir($this->directory . '/outside');
+        file_put_contents($this->directory . '/outside/secret.txt', 'secret');
+        symlink($this->directory . '/outside', $this->root . '/link');
+        symlink($this->directory . '/outside/secret.txt', $this->root . '/secret.txt');
+
+        self::assertSame([], $this->manager->listFolders(''));
+        self::assertSame([], $this->manager->listFiles(''));
+
+        $this->expectException(FileBrowserException::class);
+        $this->manager->listFiles('link');
+    }
+
+    public function testRemovingAFolderDoesNotFollowSymbolicLinks(): void
+    {
+        mkdir($this->directory . '/outside');
+        file_put_contents($this->directory . '/outside/keep.txt', 'keep');
+        mkdir($this->root . '/folder');
+        symlink($this->directory . '/outside', $this->root . '/folder/link');
+
+        $this->manager->removeFolder('', 'folder');
+
+        self::assertDirectoryDoesNotExist($this->root . '/folder');
+        self::assertFileExists($this->directory . '/outside/keep.txt');
+    }
+
+    public function testUnsafeAndHiddenNamesAreNotListed(): void
+    {
+        foreach (['ok.pdf', 'a"b.pdf', "x'.pdf", 'a&b.pdf', 'c%20.pdf', '.htaccess', 'script.php', 'page.html', 'noextension'] as $name) {
+            file_put_contents($this->root . '/' . $name, 'content');
+        }
+        mkdir($this->root . '/_thumbs');
+        mkdir($this->root . '/.hidden');
+
+        self::assertSame(['ok.pdf'], array_column($this->manager->listFiles(''), 'file'));
+        self::assertSame([], $this->manager->listFolders(''));
+    }
+
+    public function testUploadedNamesAreMadeSafe(): void
+    {
+        self::assertSame('zlutoucky-kun.pdf', $this->upload('Žluťoučký kůň.PDF', '%PDF-1.4')['name']);
+        self::assertSame('evil-php.txt', $this->upload('evil.php.txt', 'text')['name']);
+        self::assertSame('zlutoucky-kun-1.pdf', $this->upload('zlutoucky kun.pdf', '%PDF-1.4')['name']);
+        self::assertSame('file.txt', $this->upload('<>.txt', 'text')['name']);
+    }
+
+    #[DataProvider('rejectedUploads')]
+    public function testUploadsAreChecked(string $name, string $content, string $message): void
+    {
+        try {
+            $this->upload($name, $content);
+            self::fail('The upload must fail');
+        } catch (FileBrowserException $e) {
+            self::assertStringContainsString($message, $e->getFullMessage());
+        }
+        self::assertSame([], $this->manager->listFiles(''));
+    }
+
+    public static function rejectedUploads(): iterable
+    {
+        yield 'php' => ['shell.php', '<?php echo 1;', 'not allowed'];
+        yield 'svg' => ['image.svg', '<svg></svg>', 'not allowed'];
+        yield 'no extension' => ['README', 'text', 'has no extension'];
+        yield 'html in a text file' => ['page.txt', '<html><script>alert(1)</script></html>', 'contains HTML'];
+        yield 'javascript url' => ['link.txt', 'x <a href="javascript:alert(1)">', 'contains HTML'];
+        yield 'not an image' => ['photo.jpg', 'this is not an image', 'not a valid image'];
+        yield 'too large' => ['big.txt', str_repeat('a', 1024 * 1024 + 1), 'too large'];
+    }
+
+    public function testTheTypeOfAnImageIsDetected(): void
+    {
+        $uploaded = $this->upload('photo.jpg', self::png(10, 10));
+
+        self::assertSame(['name' => 'photo.png', 'isImage' => true], $uploaded);
+    }
+
+    public function testLargeImagesAreDownscaledAndGetThumbnails(): void
+    {
+        $this->upload('large.png', self::png(800, 200));
+
+        self::assertSame([400, 100], \array_slice(getimagesize($this->root . '/large.png'), 0, 2));
+        self::assertSame([50, 13], \array_slice(getimagesize($this->root . '/_thumbs/large.png'), 0, 2));
+        $files = $this->manager->listFiles('');
+        self::assertSame('_thumbs/large.png', $files[0]['thumb']);
+        self::assertTrue($files[0]['isImage']);
+    }
+
+    public function testRenameKeepsTheExtension(): void
+    {
+        $this->upload('report.pdf', '%PDF-1.4');
+
+        self::assertSame('annual-report.pdf', $this->manager->renameFile('', 'report.pdf', 'Annual report'));
+        self::assertSame('summary-2026.pdf', $this->manager->renameFile('', 'annual-report.pdf', 'Summary 2026.pdf'));
+        self::assertFileExists($this->root . '/summary-2026.pdf');
+
+        $this->expectException(FileBrowserException::class);
+        $this->manager->renameFile('', 'summary-2026.pdf', 'summary.txt');
+    }
+
+    public function testFoldersAreCreatedMovedAndRemoved(): void
+    {
+        self::assertSame('nova-slozka', $this->manager->createFolder('', 'Nová složka'));
+        self::assertSame('sub', $this->manager->createFolder('nova-slozka', 'sub'));
+        $this->upload('doc.pdf', '%PDF-1.4');
+
+        $this->manager->moveFile('doc.pdf', 'nova-slozka/sub/');
+        self::assertFileExists($this->root . '/nova-slozka/sub/doc.pdf');
+        self::assertSame(['path' => 'nova-slozka/sub/', 'name' => 'doc.pdf'], $this->manager->findByUrl('https://example.com/files/nova-slozka/sub/doc.pdf?x=1'));
+
+        try {
+            $this->manager->moveFolder('nova-slozka/', 'nova-slozka/sub/');
+            self::fail('A folder cannot be moved into itself');
+        } catch (FileBrowserException) {
+        }
+
+        $this->manager->moveFolder('nova-slozka/sub/', '');
+        self::assertFileExists($this->root . '/sub/doc.pdf');
+
+        $this->manager->removeFolder('', 'sub');
+        self::assertDirectoryDoesNotExist($this->root . '/sub');
+    }
+
+    public function testImagesAreCroppedAndResized(): void
+    {
+        $this->upload('image.png', self::png(200, 100));
+
+        self::assertSame('image.png', $this->manager->cropImage('', 'image.png', 'image.png', 10, 10, 50, 40));
+        self::assertSame([50, 40], \array_slice(getimagesize($this->root . '/image.png'), 0, 2));
+
+        self::assertSame('smaller.png', $this->manager->resizeImage('', 'image.png', 'Smaller', 25, 20));
+        self::assertSame([25, 20], \array_slice(getimagesize($this->root . '/smaller.png'), 0, 2));
+        self::assertSame([50, 40], \array_slice(getimagesize($this->root . '/image.png'), 0, 2));
+
+        $this->expectException(FileBrowserException::class);
+        $this->manager->cropImage('', 'image.png', null, 40, 0, 50, 40);
+    }
+
+    public function testHumanSize(): void
+    {
+        self::assertSame('512 B', FileManager::humanSize(512));
+        self::assertSame('1.5 KB', FileManager::humanSize(1536));
+        self::assertSame('2 MB', FileManager::humanSize(2 * 1024 * 1024));
+    }
+
+    /**
+     * @return array{name: string, isImage: bool}
+     */
+    private function upload(string $name, string $content): array
+    {
+        $file = tempnam(sys_get_temp_dir(), 'jodit');
+        file_put_contents($file, $content);
+
+        return $this->manager->upload('', new UploadedFile($file, $name, null, null, true));
+    }
+
+    public static function png(int $width, int $height): string
+    {
+        $image = imagecreatetruecolor($width, $height);
+        imagefill($image, 0, 0, (int)imagecolorallocate($image, 200, 50, 50));
+        ob_start();
+        imagepng($image);
+
+        return (string)ob_get_clean();
+    }
+}

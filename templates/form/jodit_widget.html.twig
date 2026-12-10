@@ -1,0 +1,8 @@
+{# Form theme of TomAtom\JoditBundle\Form\Type\JoditType: the textarea (as the other themes render it) with the
+   styles and scripts of the editor (once per page) #}
+{%- block jodit_widget -%}
+    {{- block('textarea_widget') -}}
+    {%- if jodit_include_assets|default(false) -%}
+        {{- jodit_assets() -}}
+    {%- endif -%}
+{%- endblock jodit_widget -%}
