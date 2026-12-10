@@ -127,6 +127,25 @@ class ConnectorControllerTest extends WebTestCase
         self::assertFalse($unknown['success']);
     }
 
+    public function testListingMissingFolderAnswersCode404(): void
+    {
+        $token = $this->login();
+
+        // The browser remembers the last folder, the script opens the root folder on code 404
+        foreach (['files', 'folders'] as $action) {
+            foreach (['smazana-slozka', '../..', '_thumbs'] as $path) {
+                $response = $this->action($token, ['action' => $action, 'source' => 'default', 'path' => $path]);
+                self::assertFalse($response['success']);
+                self::assertSame(404, $response['data']['code'], $action . ' ' . $path);
+            }
+        }
+
+        // Other errors, also of a missing folder of other actions
+        $create = $this->action($token, ['action' => 'folderCreate', 'source' => 'default', 'path' => 'smazana-slozka', 'name' => 'nova']);
+        self::assertFalse($create['success']);
+        self::assertSame(400, $create['data']['code']);
+    }
+
     /**
      * Logs the administrator in and returns the CSRF token of the editor
      */

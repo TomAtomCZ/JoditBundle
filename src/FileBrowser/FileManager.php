@@ -134,7 +134,7 @@ class FileManager
      */
     public function normalizePath(string $path): string
     {
-        $invalid = new FileBrowserException('The folder does not exist.');
+        $invalid = new FolderNotFoundException('The folder does not exist.');
         if (str_contains($path, "\0")) {
             throw $invalid;
         }
@@ -717,9 +717,9 @@ class FileManager
         }
     }
 
-    private static function folderNotFound(string $path): FileBrowserException
+    private static function folderNotFound(string $path): FolderNotFoundException
     {
-        return new FileBrowserException('The folder "%name%" does not exist.', ['%name%' => $path]);
+        return new FolderNotFoundException('The folder "%name%" does not exist.', ['%name%' => $path]);
     }
 
     /**

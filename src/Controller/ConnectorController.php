@@ -12,6 +12,7 @@ use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use TomAtom\JoditBundle\FileBrowser\FileBrowserException;
 use TomAtom\JoditBundle\FileBrowser\FileManager;
+use TomAtom\JoditBundle\FileBrowser\FolderNotFoundException;
 use TomAtom\JoditBundle\FileBrowser\ImageProcessor;
 
 /**
@@ -67,6 +68,7 @@ class ConnectorController
             return $this->error('Access denied.', [], $locale, Response::HTTP_FORBIDDEN);
         }
 
+        $action = '';
         try {
             $this->checkCsrfToken($request);
             $this->checkRequestSize($request);
@@ -94,7 +96,12 @@ class ConnectorController
                 default => throw new FileBrowserException('Unknown action "%action%".', ['%action%' => $action]),
             }, $locale);
         } catch (FileBrowserException $e) {
-            return $this->error($e->getMessage(), $e->getParameters(), $locale);
+            // The listed folder does not exist (removed or renamed meanwhile): the script opens the root folder
+            $code = $e instanceof FolderNotFoundException && \in_array($action, ['files', 'folders'], true)
+                ? Response::HTTP_NOT_FOUND
+                : null;
+
+            return $this->error($e->getMessage(), $e->getParameters(), $locale, code: $code);
         }
     }
 
@@ -391,11 +398,16 @@ class ConnectorController
     /**
      * @param array<string, string> $parameters
      */
-    private function error(string $message, array $parameters, ?string $locale, int $status = Response::HTTP_OK): JsonResponse
-    {
+    private function error(
+        string $message,
+        array $parameters,
+        ?string $locale,
+        int $status = Response::HTTP_OK,
+        ?int $code = null,
+    ): JsonResponse {
         return $this->json(false, [
             'messages' => [$this->translate($message, $parameters, $locale)],
-            'code' => $status === Response::HTTP_OK ? Response::HTTP_BAD_REQUEST : $status,
+            'code' => $code ?? ($status === Response::HTTP_OK ? Response::HTTP_BAD_REQUEST : $status),
         ], $status);
     }
 

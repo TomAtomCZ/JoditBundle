@@ -184,7 +184,10 @@
 
         addHeadingTranslations(language);
 
-        let options = merge(defaultOptions(language, fileBrowser), fieldOptions);
+        let editor = null;
+        let options = merge(defaultOptions(language, fileBrowser, function () {
+            return editor;
+        }), fieldOptions);
         if (followsTheme) {
             options.theme = pageTheme();
         }
@@ -198,7 +201,7 @@
         textarea.dispatchEvent(beforeInit);
         options = beforeInit.detail.options;
 
-        const editor = Jodit.make(textarea, options);
+        editor = Jodit.make(textarea, options);
         if (followsTheme) {
             autoTheme.add(editor);
         }
@@ -211,7 +214,10 @@
         return editor;
     }
 
-    function defaultOptions(language, fileBrowser) {
+    /**
+     * @param {function(): ?Jodit} getEditor The editor, once it is created
+     */
+    function defaultOptions(language, fileBrowser, getEditor) {
         const videoToolbar = Jodit.atom(Jodit.defaultOptions.popup.iframe.map(function (button) {
             return button && button.name === 'replace'
                 ? Object.assign({}, button, {popup: withoutVideoUpload(button.popup)})
@@ -291,12 +297,7 @@
                 defaultHeight: 480
             },
             uploader: fileBrowser ? uploaderOptions(fileBrowser) : {url: '', insertImageAsBase64URI: false},
-            filebrowser: fileBrowser ? {
-                ajax: {
-                    url: fileBrowser.url,
-                    headers: {'X-CSRF-Token': fileBrowser.csrfToken}
-                }
-            } : {},
+            filebrowser: fileBrowser ? fileBrowserOptions(fileBrowser, getEditor) : {},
             buttons: [
                 'source', '|', 'preview', 'print', '|',
                 'cut', 'copy', 'paste', '|', 'undo', 'redo', '|',
@@ -307,6 +308,26 @@
                 'image', 'browseServer', 'file', 'video', 'table', 'hr', 'symbols', '\n',
                 'paragraph', 'font', 'fontsize', 'brush', '|', 'fullsize', 'about'
             ]
+        };
+    }
+
+    function fileBrowserOptions(fileBrowser, getEditor) {
+        return {
+            ajax: {
+                url: fileBrowser.url,
+                headers: {'X-CSRF-Token': fileBrowser.csrfToken}
+            },
+            // The file browser opens the last folder: when it does not exist anymore (removed or renamed meanwhile,
+            // the connector answers code 404), it goes to the root folder instead of staying empty
+            isSuccess: function (response) {
+                const editor = getEditor();
+                if (!response.success && response.data && response.data.code === 404 && editor
+                    && editor.filebrowser.state.currentPath !== '') {
+                    editor.filebrowser.state.currentPath = '';
+                }
+
+                return response.success;
+            }
         };
     }
 
