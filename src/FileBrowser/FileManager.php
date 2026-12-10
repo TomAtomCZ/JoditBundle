@@ -72,18 +72,19 @@ class FileManager
      * @param int $thumbnailSize Maximum width and height of the thumbnails
      */
     public function __construct(
-        private readonly string $root,
-        private readonly string $baseUrl,
-        array $allowedExtensions,
-        private readonly int $maxFileSize,
+        private readonly string         $root,
+        private readonly string         $baseUrl,
+        array                           $allowedExtensions,
+        private readonly int            $maxFileSize,
         private readonly ImageProcessor $images,
-        private readonly int $maxImageWidth = 1600,
-        private readonly int $maxImageHeight = 1200,
-        private readonly int $thumbnailSize = 200,
-        ?SluggerInterface $slugger = null,
-    ) {
+        private readonly int            $maxImageWidth = 1600,
+        private readonly int            $maxImageHeight = 1200,
+        private readonly int            $thumbnailSize = 200,
+        ?SluggerInterface               $slugger = null,
+    )
+    {
         $this->allowedExtensions = array_values(array_diff(
-            array_unique(array_map(static fn (string $extension): string => strtolower(ltrim(trim($extension), '.')), $allowedExtensions)),
+            array_unique(array_map(static fn(string $extension): string => strtolower(ltrim(trim($extension), '.')), $allowedExtensions)),
             self::DENIED_EXTENSIONS,
             ['']
         ));

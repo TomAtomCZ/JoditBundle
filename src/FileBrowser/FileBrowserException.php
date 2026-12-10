@@ -31,7 +31,7 @@ class FileBrowserException extends \RuntimeException
     public static function cleanParameters(array $parameters): array
     {
         return array_map(
-            static fn (string|int $value): string => (string)preg_replace('/[<>"\'&\x00-\x1F\x7F]/u', '', (string)$value),
+            static fn(string|int $value): string => (string)preg_replace('/[<>"\'&\x00-\x1F\x7F]/u', '', (string)$value),
             $parameters
         );
     }

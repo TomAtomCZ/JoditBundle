@@ -48,14 +48,15 @@ class ConnectorController
      * @param array<string, bool> $permissions upload, remove, rename, move, create_folder, edit_images
      */
     public function __construct(
-        private readonly FileManager $fileManager,
+        private readonly FileManager                    $fileManager,
         private readonly ?AuthorizationCheckerInterface $authorizationChecker,
-        private readonly ?CsrfTokenManagerInterface $csrfTokenManager,
-        private readonly ?TranslatorInterface $translator,
-        private readonly bool $enabled,
-        private readonly string $role,
-        private readonly array $permissions,
-    ) {
+        private readonly ?CsrfTokenManagerInterface     $csrfTokenManager,
+        private readonly ?TranslatorInterface           $translator,
+        private readonly bool                           $enabled,
+        private readonly string                         $role,
+        private readonly array                          $permissions,
+    )
+    {
     }
 
     public function __invoke(Request $request): JsonResponse
@@ -162,7 +163,7 @@ class ConnectorController
     private function upload(Request $request, ?string $locale): array
     {
         $path = $this->parameter($request, 'path');
-        $files = array_filter($request->files->all('files'), static fn ($file): bool => $file instanceof UploadedFile);
+        $files = array_filter($request->files->all('files'), static fn($file): bool => $file instanceof UploadedFile);
         if ($files === []) {
             throw new FileBrowserException('No file was uploaded.');
         }
@@ -399,12 +400,13 @@ class ConnectorController
      * @param array<string, string> $parameters
      */
     private function error(
-        string $message,
-        array $parameters,
+        string  $message,
+        array   $parameters,
         ?string $locale,
-        int $status = Response::HTTP_OK,
-        ?int $code = null,
-    ): JsonResponse {
+        int     $status = Response::HTTP_OK,
+        ?int    $code = null,
+    ): JsonResponse
+    {
         return $this->json(false, [
             'messages' => [$this->translate($message, $parameters, $locale)],
             'code' => $code ?? ($status === Response::HTTP_OK ? Response::HTTP_BAD_REQUEST : $status),

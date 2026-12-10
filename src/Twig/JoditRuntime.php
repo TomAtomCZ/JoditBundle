@@ -23,8 +23,9 @@ class JoditRuntime implements RuntimeExtensionInterface, ResetInterface
 
     public function __construct(
         private readonly ?Packages $packages = null,
-        private readonly string $darkTheme = 'dark',
-    ) {
+        private readonly string    $darkTheme = 'dark',
+    )
+    {
     }
 
     /**

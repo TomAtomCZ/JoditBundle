@@ -29,16 +29,17 @@ class JoditType extends AbstractType
      * @param array<string, array<string, mixed>> $configs Presets of Jodit options
      */
     public function __construct(
-        private readonly array $configs,
-        private readonly ?string $defaultConfig,
-        private readonly bool $includeAssets,
-        private readonly bool $fileBrowserEnabled,
-        private readonly string $fileBrowserRole,
-        private readonly UrlGeneratorInterface $urlGenerator,
+        private readonly array                          $configs,
+        private readonly ?string                        $defaultConfig,
+        private readonly bool                           $includeAssets,
+        private readonly bool                           $fileBrowserEnabled,
+        private readonly string                         $fileBrowserRole,
+        private readonly UrlGeneratorInterface          $urlGenerator,
         private readonly ?AuthorizationCheckerInterface $authorizationChecker = null,
-        private readonly ?CsrfTokenManagerInterface $csrfTokenManager = null,
-        private readonly ?RequestStack $requestStack = null,
-    ) {
+        private readonly ?CsrfTokenManagerInterface     $csrfTokenManager = null,
+        private readonly ?RequestStack                  $requestStack = null,
+    )
+    {
     }
 
     public function configureOptions(OptionsResolver $resolver): void
