@@ -101,7 +101,8 @@ $builder
 ```
 
 * the form theme of the bundle (`@TomAtomJodit/form/jodit_widget.html.twig`) is added to `twig.form_themes`
-  automatically, it renders the textarea and, once per page, the styles and scripts of the editor
+  automatically, it renders the textarea and, once per page, the styles and scripts of the editor (a page whose only
+  Jodit fields are in the prototype of a collection, e.g. an empty one, gets them before `</body>`)
 * options are merged recursively: objects (e.g. `controls`) are merged, lists (e.g. `buttons`) are replaced
 * the defaults offer the functions of the full CKEditor 4 toolbar; the `browseServer` button opens the file browser
   and inserts the chosen files (images as images, other files as links, around the selected text if any)

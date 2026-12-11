@@ -10,7 +10,8 @@ use TomAtom\JoditBundle\Form\Type\JoditType;
 use Twig\Environment;
 
 /**
- * A form with Jodit fields: the default one, a preset with own options and a collection (with a prototype)
+ * Forms with Jodit fields: the default one, a preset with own options and a collection (with a prototype), and a form
+ * with only a collection
  */
 class TestController
 {
@@ -24,6 +25,18 @@ class TestController
             ->add('body', JoditType::class)
             ->add('perex', JoditType::class, ['config' => 'simple', 'required' => false, 'jodit_options' => ['minHeight' => 50]])
             ->add('plain', JoditType::class, ['file_browser' => false, 'required' => false])
+            ->add('items', CollectionType::class, ['entry_type' => JoditType::class, 'allow_add' => true])
+            ->getForm();
+
+        return new Response($this->twig->render('form.html.twig', ['form' => $form->createView()]));
+    }
+
+    /**
+     * The only Jodit fields are in the prototype of an empty collection
+     */
+    public function collection(): Response
+    {
+        $form = $this->formFactory->createNamedBuilder('test', FormType::class, ['items' => []])
             ->add('items', CollectionType::class, ['entry_type' => JoditType::class, 'allow_add' => true])
             ->getForm();
 

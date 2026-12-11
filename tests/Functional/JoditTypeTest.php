@@ -37,6 +37,20 @@ class JoditTypeTest extends WebTestCase
         self::assertStringNotContainsString('&lt;script', $html);
     }
 
+    public function testAnEmptyCollectionGetsTheAssetsBeforeTheEndOfTheBody(): void
+    {
+        $client = static::createClient();
+        $client->request('GET', '/collection');
+        self::assertResponseIsSuccessful();
+
+        $html = (string)$client->getResponse()->getContent();
+        self::assertStringContainsString('data-prototype="', $html);
+        self::assertStringNotContainsString('&lt;script', $html);
+        self::assertSame(1, substr_count($html, '<script src="/bundles/tomatomjodit/js/jodit-field.js" defer></script>'));
+        self::assertSame(1, substr_count($html, 'href="/bundles/tomatomjodit/jodit/jodit.min.css"'));
+        self::assertMatchesRegularExpression('#</form>\s*<link rel="stylesheet" href="/bundles/tomatomjodit/jodit/jodit.min.css">.*</script></body>#s', $html);
+    }
+
     public function testAnonymousUsersDoNotGetTheFileBrowser(): void
     {
         $client = static::createClient();

@@ -8,6 +8,7 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Component\HttpKernel\Bundle\AbstractBundle;
 use TomAtom\JoditBundle\Controller\ConnectorController;
+use TomAtom\JoditBundle\EventListener\AssetsListener;
 use TomAtom\JoditBundle\FileBrowser\FileManager;
 use TomAtom\JoditBundle\FileBrowser\ImageProcessor;
 use TomAtom\JoditBundle\Form\Type\JoditType;
@@ -194,5 +195,11 @@ class TomAtomJoditBundle extends AbstractBundle
             ->args([service('assets.packages')->nullOnInvalid(), $config['dark_theme']])
             ->tag('twig.runtime')
             ->tag('kernel.reset', ['method' => 'reset']);
+
+        if ($config['include_assets']) {
+            $services->set('tom_atom_jodit.event_listener.assets', AssetsListener::class)
+                ->args([service('tom_atom_jodit.twig.runtime')])
+                ->tag('kernel.event_listener', ['event' => 'kernel.response', 'method' => '__invoke']);
+        }
     }
 }

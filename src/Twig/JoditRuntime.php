@@ -20,6 +20,7 @@ class JoditRuntime implements RuntimeExtensionInterface, ResetInterface
     ];
 
     private bool $rendered = false;
+    private bool $needed = false;
 
     public function __construct(
         private readonly ?Packages $packages = null,
@@ -55,9 +56,30 @@ class JoditRuntime implements RuntimeExtensionInterface, ResetInterface
         return $html;
     }
 
+    /**
+     * The assets are needed, but they cannot be rendered here (a field in the prototype of a collection: it is in an
+     * attribute, its scripts would not run). They are added before </body> of the page, unless they are rendered
+     * meanwhile (by another field or the layout).
+     */
+    public function renderAssetsLater(): string
+    {
+        $this->needed = true;
+
+        return '';
+    }
+
+    /**
+     * Whether the assets are needed (see renderAssetsLater()) and they have not been rendered
+     */
+    public function areAssetsMissing(): bool
+    {
+        return $this->needed && !$this->rendered;
+    }
+
     public function reset(): void
     {
         $this->rendered = false;
+        $this->needed = false;
     }
 
     private function url(string $path): string

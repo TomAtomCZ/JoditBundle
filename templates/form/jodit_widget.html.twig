@@ -1,8 +1,11 @@
 {# Form theme of TomAtom\JoditBundle\Form\Type\JoditType: the textarea (as the other themes render it) with the
-   styles and scripts of the editor (once per page) #}
+   styles and scripts of the editor (once per page). The prototype of a collection is in an attribute, its scripts
+   would not run: they are added before </body> of the page, unless a real field adds them. #}
 {%- block jodit_widget -%}
     {{- block('textarea_widget') -}}
     {%- if jodit_include_assets|default(false) -%}
         {{- jodit_assets() -}}
+    {%- elseif jodit_assets_later|default(false) -%}
+        {%- do jodit_assets_later() -%}
     {%- endif -%}
 {%- endblock jodit_widget -%}

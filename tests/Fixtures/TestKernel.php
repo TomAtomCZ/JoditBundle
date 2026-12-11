@@ -91,5 +91,6 @@ class TestKernel extends Kernel
     {
         $routes->import('@TomAtomJoditBundle/config/routes.php')->prefix('/admin');
         $routes->add('test_form', '/form')->controller(TestController::class);
+        $routes->add('test_collection', '/collection')->controller([TestController::class, 'collection']);
     }
 }

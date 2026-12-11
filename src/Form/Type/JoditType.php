@@ -76,8 +76,11 @@ class JoditType extends AbstractType
             'fileBrowser' => $options['file_browser'] ? $this->getFileBrowser($locale) : null,
         ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
 
-        // The prototype of a collection is in an attribute, its scripts would not run (the real fields add them)
-        $view->vars['jodit_include_assets'] = $this->includeAssets && !self::isInPrototype($form);
+        // The prototype of a collection is in an attribute, its scripts would not run: they are added before </body>
+        // of the page instead (AssetsListener), unless a real field adds them
+        $inPrototype = self::isInPrototype($form);
+        $view->vars['jodit_include_assets'] = $this->includeAssets && !$inPrototype;
+        $view->vars['jodit_assets_later'] = $this->includeAssets && $inPrototype;
     }
 
     public function getParent(): string
