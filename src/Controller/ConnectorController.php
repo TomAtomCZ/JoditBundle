@@ -79,7 +79,7 @@ class ConnectorController
             }
             $this->checkRequestSize($request);
 
-            $action = (string)($request->request->get('action') ?? $request->query->get('action', ''));
+            $action = $this->parameter($request, 'action');
             if (isset(self::ACTION_PERMISSIONS[$action]) && !$this->isAllowed(self::ACTION_PERMISSIONS[$action])) {
                 throw new FileBrowserException('You are not allowed to do this.');
             }
@@ -154,7 +154,7 @@ class ConnectorController
     private function files(Request $request): array
     {
         $path = $this->parameter($request, 'path');
-        $mods = $request->request->all('mods');
+        $mods = $this->arrayParameter($request, 'mods');
         $onlyImages = filter_var($mods['onlyImages'] ?? false, FILTER_VALIDATE_BOOLEAN);
 
         return ['sources' => [$this->source($path, ['files' => $this->fileManager->listFiles($path, $onlyImages)])]];
@@ -168,7 +168,8 @@ class ConnectorController
     private function upload(Request $request, ?string $locale): array
     {
         $path = $this->parameter($request, 'path');
-        $files = array_filter($request->files->all('files'), static fn($file): bool => $file instanceof UploadedFile);
+        $files = $request->files->get('files');
+        $files = array_filter(\is_array($files) ? $files : [$files], static fn($file): bool => $file instanceof UploadedFile);
         if ($files === []) {
             throw new FileBrowserException('No file was uploaded.');
         }
@@ -274,7 +275,7 @@ class ConnectorController
      */
     private function resizeImage(Request $request): array
     {
-        $box = $request->request->all('box');
+        $box = $this->arrayParameter($request, 'box');
         $name = $this->fileManager->resizeImage(
             $this->parameter($request, 'path'),
             $this->parameter($request, 'name'),
@@ -291,7 +292,7 @@ class ConnectorController
      */
     private function cropImage(Request $request): array
     {
-        $box = $request->request->all('box');
+        $box = $this->arrayParameter($request, 'box');
         $name = $this->fileManager->cropImage(
             $this->parameter($request, 'path'),
             $this->parameter($request, 'name'),
@@ -362,11 +363,30 @@ class ConnectorController
         return $this->permissions[$permission] ?? true;
     }
 
+    /**
+     * A text parameter of the POST data (the action may be in the query too)
+     */
     private function parameter(Request $request, string $name): string
     {
-        $value = $request->request->get($name, '');
+        $value = $request->request->all()[$name] ?? ($name === 'action' ? $request->query->all()[$name] ?? '' : '');
+        if (!\is_scalar($value)) {
+            throw new FileBrowserException('Invalid request.');
+        }
 
-        return \is_scalar($value) ? (string)$value : '';
+        return (string)$value;
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    private function arrayParameter(Request $request, string $name): array
+    {
+        $value = $request->request->all()[$name] ?? [];
+        if (!\is_array($value)) {
+            throw new FileBrowserException('Invalid request.');
+        }
+
+        return $value;
     }
 
     private static function integer(mixed $value): int
@@ -383,7 +403,7 @@ class ConnectorController
      */
     private function getLocale(Request $request): ?string
     {
-        $locale = $request->query->get('locale');
+        $locale = $request->query->all()['locale'] ?? null;
 
         return \is_string($locale) && preg_match('/^[a-z]{2,3}(?:[_-][A-Za-z0-9]{2,8})*$/', $locale) ? $locale : null;
     }

@@ -247,13 +247,14 @@ class ImageProcessor
     {
         $temporary = \dirname($target) . '/.jodit-' . bin2hex(random_bytes(6)) . '.tmp';
 
+        // Without warnings (they are errors in the debug mode): a failure is reported to the user
         $saved = match ($type) {
-            'jpeg' => imagejpeg($image, $temporary, $this->quality),
-            'png' => imagepng($image, $temporary, 6),
-            'gif' => imagegif($this->withGifTransparency($image), $temporary),
-            'webp' => imagewebp($image, $temporary, $this->quality),
-            'avif' => imageavif($image, $temporary, $this->quality),
-            'bmp' => imagebmp($image, $temporary),
+            'jpeg' => @imagejpeg($image, $temporary, $this->quality),
+            'png' => @imagepng($image, $temporary, 6),
+            'gif' => @imagegif($this->withGifTransparency($image), $temporary),
+            'webp' => @imagewebp($image, $temporary, $this->quality),
+            'avif' => @imageavif($image, $temporary, $this->quality),
+            'bmp' => @imagebmp($image, $temporary),
             default => false,
         };
 

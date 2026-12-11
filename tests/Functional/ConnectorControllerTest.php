@@ -146,6 +146,48 @@ class ConnectorControllerTest extends WebTestCase
         self::assertSame(400, $create['data']['code']);
     }
 
+    public function testInvalidRequestsAreAnsweredWithMessages(): void
+    {
+        $token = $this->login();
+
+        foreach ([
+            ['action' => ['files']],
+            ['action' => 'files', 'path' => ['a']],
+            ['action' => 'files', 'mods' => 'onlyImages'],
+            ['action' => 'imageResize', 'path' => '', 'name' => 'x.png', 'box' => '100'],
+        ] as $parameters) {
+            $response = $this->action($token, $parameters);
+            self::assertFalse($response['success']);
+            self::assertSame(['Neplatný požadavek.'], $response['data']['messages'], json_encode($parameters));
+        }
+
+        $this->client->request('POST', '/admin/jodit/connector?locale[]=cs', ['action' => 'permissions'], [], ['HTTP_X_CSRF_TOKEN' => $token]);
+        self::assertResponseIsSuccessful();
+        self::assertTrue($this->json()['success']);
+
+        // A single file, not in a list
+        $this->client->request('POST', self::URL, ['action' => 'fileUpload', 'path' => ''], ['files' => $this->file('a.txt', 'text')], ['HTTP_X_CSRF_TOKEN' => $token]);
+        self::assertSame(['a.txt'], $this->json()['data']['files']);
+    }
+
+    public function testAFolderWhichCannotBeCreatedIsReported(): void
+    {
+        if (\function_exists('posix_geteuid') && posix_geteuid() === 0) {
+            self::markTestSkipped('Root can write to any folder.');
+        }
+        $token = $this->login();
+        $this->action($token, ['action' => 'folderCreate', 'path' => '', 'name' => 'locked']);
+        chmod(TestKernel::getFilesDirectory() . '/locked', 0555);
+
+        try {
+            $response = $this->action($token, ['action' => 'folderCreate', 'path' => 'locked', 'name' => 'new']);
+            self::assertFalse($response['success']);
+            self::assertSame(['Složku „new“ nelze vytvořit.'], $response['data']['messages']);
+        } finally {
+            chmod(TestKernel::getFilesDirectory() . '/locked', 0775);
+        }
+    }
+
     /**
      * Logs the administrator in and returns the CSRF token of the editor
      */

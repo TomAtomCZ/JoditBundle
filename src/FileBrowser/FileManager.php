@@ -227,7 +227,11 @@ class FileManager
             throw new FileBrowserException('The folder "%name%" already exists.', ['%name%' => $name]);
         }
 
-        $this->filesystem->mkdir($directory . '/' . $name, 0775);
+        try {
+            $this->filesystem->mkdir($directory . '/' . $name, 0775);
+        } catch (IOExceptionInterface $e) {
+            throw new FileBrowserException('The folder "%name%" cannot be created.', ['%name%' => $name], $e);
+        }
 
         return $name;
     }
