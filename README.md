@@ -188,7 +188,8 @@ html .jodit-dialog_theme_dark {
   of a file cannot be changed by renaming
 * uploaded images must be valid images of an allowed type (the extension follows the detected type), other files must
   not contain HTML (the check of CKFinder), only the allowed extensions are accepted
-* thumbnails are in a `_thumbs` folder in each folder, they are made when the file browser lists the folder
+* thumbnails are in a `_thumbs` folder in each folder, they are made when the file browser lists the folder (only of
+  images larger than `thumbnail_size`, the smaller ones are shown themselves)
 * configure your web server not to run scripts in the upload directory anyway
 
 #### Migration from CKEditor + CKFinder

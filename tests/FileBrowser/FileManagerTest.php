@@ -160,6 +160,31 @@ class FileManagerTest extends TestCase
         self::assertTrue($files[0]['isImage']);
     }
 
+    public function testSmallImagesHaveNoThumbnails(): void
+    {
+        $this->upload('icon.png', self::png(40, 50));
+
+        self::assertArrayNotHasKey('thumb', $this->manager->listFiles('')[0]);
+        self::assertDirectoryDoesNotExist($this->root . '/_thumbs');
+    }
+
+    public function testImagesWhichCannotBeReadAreNotReadAgainUntilTheyChange(): void
+    {
+        // Copied to the folder, not uploaded: a valid header (800 × 200 px) with damaged data
+        file_put_contents($this->root . '/broken.png', substr(self::png(800, 200), 0, 33) . str_repeat("\0", 100));
+
+        self::assertArrayNotHasKey('thumb', $this->manager->listFiles('')[0]);
+        self::assertSame(0, filesize($this->root . '/_thumbs/broken.png'));
+        self::assertArrayNotHasKey('thumb', $this->manager->listFiles('')[0]);
+
+        file_put_contents($this->root . '/broken.png', self::png(800, 200));
+        touch($this->root . '/broken.png', time() + 10);
+        clearstatcache();
+
+        self::assertSame('_thumbs/broken.png', $this->manager->listFiles('')[0]['thumb'] ?? null);
+        self::assertSame([50, 13], \array_slice(getimagesize($this->root . '/_thumbs/broken.png'), 0, 2));
+    }
+
     public function testAnImageWhichCannotBeReadLeavesNothingInTheFolder(): void
     {
         try {

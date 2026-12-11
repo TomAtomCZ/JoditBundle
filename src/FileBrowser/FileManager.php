@@ -688,33 +688,43 @@ class FileManager
     }
 
     /**
-     * Thumbnail of the image in "_thumbs" of its folder, made when it is missing or older than the image
+     * Thumbnail of the image in "_thumbs" of its folder, made when it is missing or older than the image. Small images
+     * have none, they are found by the header of the file. An image GD cannot read gets an empty file instead: it is
+     * not read by each listing again, until it changes.
      *
      * @return string|null Its path relative to the folder, null if there is none (Jodit shows the image)
      */
     private function thumbnail(string $directory, string $name, bool $make): ?string
     {
+        $image = $directory . '/' . $name;
         $thumbnail = $directory . '/' . self::THUMBS_DIRECTORY . '/' . $name;
-        if (is_file($thumbnail) && filemtime($thumbnail) >= filemtime($directory . '/' . $name)) {
-            return self::THUMBS_DIRECTORY . '/' . $name;
+        $exists = is_file($thumbnail);
+        if ($exists && filemtime($thumbnail) >= filemtime($image)) {
+            return filesize($thumbnail) > 0 ? self::THUMBS_DIRECTORY . '/' . $name : null;
         }
-        if (!$make || !$this->images->isAvailable()) {
+        if (!$make) {
+            return null;
+        }
+        if ($exists) {
+            // Of an older version of the image
+            @unlink($thumbnail);
+        }
+        if (!$this->images->canDownscale($image, $this->thumbnailSize)) {
             return null;
         }
 
         try {
-            if (!is_dir($directory . '/' . self::THUMBS_DIRECTORY)) {
-                $this->filesystem->mkdir($directory . '/' . self::THUMBS_DIRECTORY, 0775);
+            if (!is_dir(\dirname($thumbnail))) {
+                $this->filesystem->mkdir(\dirname($thumbnail), 0775);
             }
-            if ($this->images->fit($directory . '/' . $name, $thumbnail, $this->thumbnailSize, $this->thumbnailSize, false)) {
+            if ($this->images->fit($image, $thumbnail, $this->thumbnailSize, $this->thumbnailSize, false)) {
                 return self::THUMBS_DIRECTORY . '/' . $name;
             }
+        } catch (InvalidImageException) {
+            @touch($thumbnail);
         } catch (FileBrowserException|IOExceptionInterface) {
-            // A broken image, Jodit shows the file itself
+            // The thumbnail cannot be saved, Jodit shows the image
         }
-
-        // A small image is its own thumbnail
-        @unlink($thumbnail);
 
         return null;
     }

@@ -56,6 +56,26 @@ class ImageProcessor
     }
 
     /**
+     * Whether fit() can downscale the image into a square of the size: GD supports its type, it is larger and it fits
+     * into the memory. Only the header of the file is read (the EXIF orientation does not matter for a square), it is
+     * cheap enough for each image of a listing.
+     */
+    public function canDownscale(string $file, int $size): bool
+    {
+        $info = @getimagesize($file);
+        $type = \is_array($info) ? self::typeName($info[2]) : null;
+        if ($type === null) {
+            return false;
+        }
+        [$width, $height] = [(int)$info[0], (int)$info[1]];
+
+        return max($width, $height) > $size
+            && $this->supports($type)
+            && $this->hasMemoryFor($width, $height)
+            && !($type === 'webp' && $this->isAnimatedWebp($file));
+    }
+
+    /**
      * Whether the image of this size can be processed within the memory limit
      */
     public function hasMemoryFor(int $width, int $height): bool
