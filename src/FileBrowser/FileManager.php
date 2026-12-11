@@ -30,14 +30,21 @@ class FileManager
     public const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'avif', 'bmp'];
 
     /**
-     * Never allowed, even when configured: scripts the web server could run and files browsers would run as HTML
-     * (on the domain of the website, so with the session of the administrator)
+     * Never allowed, even when configured: scripts the web server could run, programs Windows would run when they are
+     * downloaded from the (trusted) website and files browsers would run as HTML (on the domain of the website, so
+     * with the session of the administrator)
      */
     public const DENIED_EXTENSIONS = [
-        'php', 'php3', 'php4', 'php5', 'php7', 'php8', 'phtml', 'pht', 'phar', 'phps', 'inc',
-        'cgi', 'pl', 'py', 'rb', 'sh', 'bash', 'asp', 'aspx', 'ashx', 'asmx', 'cer', 'jsp', 'jspx',
-        'exe', 'com', 'bat', 'cmd', 'dll', 'msi', 'htaccess', 'htpasswd',
-        'html', 'htm', 'shtml', 'xhtml', 'xht', 'svg', 'svgz', 'js', 'mjs', 'xml', 'xsl', 'xslt', 'swf',
+        // Server scripts (PHP, CGI, ASP, JSP, ColdFusion, server side includes) and the configuration of Apache
+        'php', 'php2', 'php3', 'php4', 'php5', 'php6', 'php7', 'php8', 'phtml', 'pht', 'phtm', 'phar', 'phps', 'pgif',
+        'inc', 'cgi', 'fcgi', 'pl', 'py', 'rb', 'sh', 'bash', 'asp', 'aspx', 'asa', 'ashx', 'asmx', 'axd', 'cer', 'cdx',
+        'config', 'jsp', 'jspx', 'jsw', 'jsv', 'jspf', 'cfm', 'cfml', 'cfc', 'shtml', 'shtm', 'stm', 'htaccess',
+        'htpasswd',
+        // Windows programs and scripts
+        'exe', 'com', 'bat', 'cmd', 'dll', 'msi', 'msp', 'scr', 'pif', 'cpl', 'vbs', 'vbe', 'jse', 'wsf', 'wsh', 'hta',
+        'ps1', 'psm1', 'jar', 'lnk', 'reg', 'msc', 'application', 'gadget',
+        // HTML and documents browsers run scripts in
+        'html', 'htm', 'xhtml', 'xht', 'mht', 'mhtml', 'svg', 'svgz', 'js', 'mjs', 'xml', 'xsl', 'xslt', 'swf',
     ];
 
     /**

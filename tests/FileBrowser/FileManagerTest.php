@@ -32,7 +32,7 @@ class FileManagerTest extends TestCase
 
     public function testDeniedExtensionsCannotBeAllowed(): void
     {
-        $manager = new FileManager($this->root, '/files/', ['PHP', 'phtml', 'svg', 'html', '.JPG', 'pdf'], 0, new ImageProcessor());
+        $manager = new FileManager($this->root, '/files/', ['PHP', 'phtml', 'shtm', 'svg', 'html', 'mhtml', 'hta', 'vbs', '.JPG', 'pdf'], 0, new ImageProcessor());
 
         self::assertSame(['jpg', 'pdf'], $manager->getAllowedExtensions());
     }
