@@ -267,7 +267,8 @@ class FileManager
                 throw new FileBrowserException('The file "%name%" is not a valid image.', ['%name%' => $originalName]);
             }
             $name = pathinfo($name, PATHINFO_FILENAME) . '.' . $extension;
-            if ($this->needsDownscale($image) && !$this->images->hasMemoryFor($image['width'], $image['height'])) {
+            $newSize = $this->getDownscaledSize($image);
+            if ($newSize !== null && !$this->images->hasMemoryFor($image, $newSize[0], $newSize[1], false)) {
                 throw new FileBrowserException('The image "%name%" is too large (%width% × %height% px), make it smaller first.', ['%name%' => $originalName, '%width%' => $image['width'], '%height%' => $image['height']]);
             }
         }
@@ -276,7 +277,7 @@ class FileManager
         // A large image is downscaled from the uploaded file into the folder: when GD cannot read it, nothing is left
         // in the folder
         try {
-            $downscaled = $image !== null && $this->needsDownscale($image)
+            $downscaled = $image !== null && $this->getDownscaledSize($image) !== null
                 && $this->images->fit($file->getPathname(), $directory . '/' . $name, $this->maxImageWidth, $this->maxImageHeight);
         } catch (InvalidImageException $e) {
             throw new FileBrowserException('The file "%name%" is not a valid image.', ['%name%' => $originalName], $e);
@@ -670,13 +671,17 @@ class FileManager
     }
 
     /**
-     * @param array{width: int, height: int, type: string} $image
+     * Size of the uploaded image downscaled to the maximum size, null if it is not larger (or GD cannot process it)
+     *
+     * @param array{width: int, height: int, type: string, orientation: int} $image
+     *
+     * @return array{0: int, 1: int}|null
      */
-    private function needsDownscale(array $image): bool
+    private function getDownscaledSize(array $image): ?array
     {
         return $this->images->supports($image['type'])
-            && (($this->maxImageWidth > 0 && $image['width'] > $this->maxImageWidth)
-                || ($this->maxImageHeight > 0 && $image['height'] > $this->maxImageHeight));
+            ? $this->images->getFitSize($image, $this->maxImageWidth, $this->maxImageHeight)
+            : null;
     }
 
     /**

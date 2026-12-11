@@ -192,6 +192,8 @@ html .jodit-dialog_theme_dark {
   not contain HTML (the check of CKFinder), only the allowed extensions are accepted
 * thumbnails are in a `_thumbs` folder in each folder, they are made when the file browser lists the folder (only of
   images larger than `thumbnail_size`, the smaller ones are shown themselves)
+* GD needs about 5 bytes per pixel of an image within `memory_limit` (a 12 Mpx photo of a phone about 65 MB, 24 Mpx
+  about 125 MB); a larger uploaded image is rejected with a message, raise `memory_limit` for large photos
 * configure your web server not to run scripts in the upload directory anyway
 
 #### Migration from CKEditor + CKFinder

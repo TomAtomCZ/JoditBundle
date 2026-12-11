@@ -9,9 +9,9 @@ namespace TomAtom\JoditBundle\FileBrowser;
 class ImageProcessor
 {
     /**
-     * Memory needed by GD per pixel (4 bytes of a true color image and some overhead), with a margin for the copy
+     * Memory needed by GD per pixel of an image: 4 bytes of a true color pixel, with a margin
      */
-    private const BYTES_PER_PIXEL = 10;
+    private const BYTES_PER_PIXEL = 5;
 
     public function __construct(private readonly int $quality = 80)
     {
@@ -23,10 +23,10 @@ class ImageProcessor
     }
 
     /**
-     * Size of the image as browsers show it (with the EXIF orientation) and its type (jpeg, png, gif, webp, bmp,
-     * avif), null if the file is not an image of these types
+     * Size of the image as browsers show it (with the EXIF orientation), its type (jpeg, png, gif, webp, bmp, avif)
+     * and the EXIF orientation (1 = none), null if the file is not an image of these types
      *
-     * @return array{width: int, height: int, type: string}|null
+     * @return array{width: int, height: int, type: string, orientation: int}|null
      */
     public function getInfo(string $file): ?array
     {
@@ -37,11 +37,12 @@ class ImageProcessor
         }
 
         [$width, $height] = [(int)$info[0], (int)$info[1]];
-        if ($type === 'jpeg' && \in_array($this->getOrientation($file), [5, 6, 7, 8], true)) {
+        $orientation = $type === 'jpeg' ? $this->getOrientation($file) : 1;
+        if (self::isSideways($orientation)) {
             [$width, $height] = [$height, $width];
         }
 
-        return ['width' => $width, 'height' => $height, 'type' => $type];
+        return ['width' => $width, 'height' => $height, 'type' => $type, 'orientation' => $orientation];
     }
 
     /**
@@ -57,32 +58,57 @@ class ImageProcessor
 
     /**
      * Whether fit() can downscale the image into a square of the size: GD supports its type, it is larger and it fits
-     * into the memory. Only the header of the file is read (the EXIF orientation does not matter for a square), it is
-     * cheap enough for each image of a listing.
+     * into the memory. Small images are found by the header of the file only (the EXIF orientation does not matter
+     * for a square), it is cheap enough for each image of a listing.
      */
     public function canDownscale(string $file, int $size): bool
     {
-        $info = @getimagesize($file);
-        $type = \is_array($info) ? self::typeName($info[2]) : null;
-        if ($type === null) {
+        $header = @getimagesize($file);
+        $type = \is_array($header) ? self::typeName($header[2]) : null;
+        if ($type === null || max((int)$header[0], (int)$header[1]) <= $size || !$this->supports($type)
+            || ($type === 'webp' && $this->isAnimatedWebp($file))) {
             return false;
         }
-        [$width, $height] = [(int)$info[0], (int)$info[1]];
 
-        return max($width, $height) > $size
-            && $this->supports($type)
-            && $this->hasMemoryFor($width, $height)
-            && !($type === 'webp' && $this->isAnimatedWebp($file));
+        $info = $this->getInfo($file);
+        $newSize = $info === null ? null : $this->getFitSize($info, $size, $size);
+
+        return $newSize !== null && $this->hasMemoryFor($info, $newSize[0], $newSize[1], false);
     }
 
     /**
-     * Whether the image of this size can be processed within the memory limit
+     * Size of the image downscaled to fit into the size (0 = no limit), the ratio is kept
+     *
+     * @param array{width: int, height: int, type: string, orientation: int} $info
+     *
+     * @return array{0: int, 1: int}|null null if the image is not larger
      */
-    public function hasMemoryFor(int $width, int $height): bool
+    public function getFitSize(array $info, int $maxWidth, int $maxHeight): ?array
     {
+        $scale = min(
+            $maxWidth > 0 ? $maxWidth / $info['width'] : 1,
+            $maxHeight > 0 ? $maxHeight / $info['height'] : 1
+        );
+
+        return $scale < 1
+            ? [max(1, (int)round($info['width'] * $scale)), max(1, (int)round($info['height'] * $scale))]
+            : null;
+    }
+
+    /**
+     * Whether the image can be processed into a new image of the size within the memory limit: GD keeps both in the
+     * memory, a rotation by the EXIF orientation copies the image (unless it is applied to the new image)
+     *
+     * @param array{width: int, height: int, type: string, orientation: int} $info
+     */
+    public function hasMemoryFor(array $info, int $newWidth = 0, int $newHeight = 0, bool $orientImage = true): bool
+    {
+        $pixels = $info['width'] * $info['height'];
+        $rotated = $orientImage && self::isRotated($info['orientation']);
+        $needed = ($pixels + max($rotated ? $pixels : 0, $newWidth * $newHeight)) * self::BYTES_PER_PIXEL;
         $limit = self::bytes((string)ini_get('memory_limit'));
 
-        return $limit <= 0 || $width * $height * self::BYTES_PER_PIXEL < $limit - memory_get_usage();
+        return $limit <= 0 || $needed < $limit - memory_get_usage();
     }
 
     /**
@@ -107,21 +133,18 @@ class ImageProcessor
             return false;
         }
 
-        $scale = min(
-            $maxWidth > 0 ? $maxWidth / $info['width'] : 1,
-            $maxHeight > 0 ? $maxHeight / $info['height'] : 1
-        );
-        if ($scale >= 1) {
-            return false;
-        }
-        if (!$this->hasMemoryFor($info['width'], $info['height'])) {
+        $size = $this->getFitSize($info, $maxWidth, $maxHeight);
+        if ($size === null || !$this->hasMemoryFor($info, $size[0], $size[1], false)) {
             return false;
         }
 
-        $width = max(1, (int)round($info['width'] * $scale));
-        $height = max(1, (int)round($info['height'] * $scale));
-        $image = $this->load($source, $info['type']);
-        $this->save($this->copy($image, 0, 0, $info['width'], $info['height'], $width, $height), $target, $info['type']);
+        // Downscaled as it is in the file, the EXIF orientation is applied to the small image (the large one is not
+        // copied)
+        [$width, $height] = self::isSideways($info['orientation']) ? [$size[1], $size[0]] : $size;
+        $image = $this->load($source, $info, false);
+        $downscaled = $this->copy($image, 0, 0, imagesx($image), imagesy($image), $width, $height);
+        unset($image);
+        $this->save($this->applyOrientation($downscaled, $info['orientation']), $target, $info['type']);
 
         return true;
     }
@@ -135,11 +158,11 @@ class ImageProcessor
         if ($width < 1 || $height < 1 || $width > 10000 || $height > 10000) {
             throw new FileBrowserException('Invalid size of the image.');
         }
-        if (!$this->hasMemoryFor(max($width, $info['width']), max($height, $info['height']))) {
+        if (!$this->hasMemoryFor($info, $width, $height)) {
             throw new FileBrowserException('The image is too large to be edited.');
         }
 
-        $image = $this->load($source, $info['type']);
+        $image = $this->load($source, $info);
         $this->save($this->copy($image, 0, 0, $info['width'], $info['height'], $width, $height), $target, $info['type']);
     }
 
@@ -153,13 +176,16 @@ class ImageProcessor
             || $x + $width > $info['width'] || $y + $height > $info['height']) {
             throw new FileBrowserException('Invalid size of the image.');
         }
+        if (!$this->hasMemoryFor($info, $width, $height)) {
+            throw new FileBrowserException('The image is too large to be edited.');
+        }
 
-        $image = $this->load($source, $info['type']);
+        $image = $this->load($source, $info);
         $this->save($this->copy($image, $x, $y, $width, $height, $width, $height), $target, $info['type']);
     }
 
     /**
-     * @return array{width: int, height: int, type: string}
+     * @return array{width: int, height: int, type: string, orientation: int}
      */
     private function getEditableInfo(string $file): array
     {
@@ -170,16 +196,20 @@ class ImageProcessor
         if (!$this->supports($info['type']) || ($info['type'] === 'webp' && $this->isAnimatedWebp($file))) {
             throw new FileBrowserException('Images of this type cannot be edited.');
         }
-        if (!$this->hasMemoryFor($info['width'], $info['height'])) {
+        if (!$this->hasMemoryFor($info)) {
             throw new FileBrowserException('The image is too large to be edited.');
         }
 
         return $info;
     }
 
-    private function load(string $file, string $type): \GdImage
+    /**
+     * @param array{width: int, height: int, type: string, orientation: int} $info
+     * @param bool $orient Whether the EXIF orientation is applied
+     */
+    private function load(string $file, array $info, bool $orient = true): \GdImage
     {
-        $image = match ($type) {
+        $image = match ($info['type']) {
             'jpeg' => @imagecreatefromjpeg($file),
             'png' => @imagecreatefrompng($file),
             'gif' => @imagecreatefromgif($file),
@@ -192,7 +222,7 @@ class ImageProcessor
             throw new InvalidImageException('The file is not a valid image.');
         }
 
-        return $type === 'jpeg' ? $this->applyOrientation($image, $this->getOrientation($file)) : $image;
+        return $orient ? $this->applyOrientation($image, $info['orientation']) : $image;
     }
 
     /**
@@ -203,7 +233,8 @@ class ImageProcessor
         $copy = imagecreatetruecolor(max(1, $newWidth), max(1, $newHeight));
         imagealphablending($copy, false);
         imagesavealpha($copy, true);
-        imagefill($copy, 0, 0, (int)imagecolorallocatealpha($copy, 255, 255, 255, 127));
+        // Not imagefill(): its flood fill allocates 4 bytes per pixel more
+        imagefilledrectangle($copy, 0, 0, max(1, $newWidth) - 1, max(1, $newHeight) - 1, (int)imagecolorallocatealpha($copy, 255, 255, 255, 127));
         imagecopyresampled($copy, $image, 0, 0, $x, $y, $newWidth, $newHeight, $width, $height);
 
         return $copy;
@@ -290,6 +321,22 @@ class ImageProcessor
         }
 
         return $image;
+    }
+
+    /**
+     * The orientation turns the image by 90 degrees: its width is the height of the file
+     */
+    private static function isSideways(int $orientation): bool
+    {
+        return \in_array($orientation, [5, 6, 7, 8], true);
+    }
+
+    /**
+     * The orientation is applied by a rotation, which copies the image (the others flip it)
+     */
+    private static function isRotated(int $orientation): bool
+    {
+        return \in_array($orientation, [3, 5, 6, 7, 8], true);
     }
 
     private function isAnimatedGif(string $file): bool
