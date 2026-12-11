@@ -199,6 +199,11 @@ html .jodit-dialog_theme_dark {
 * GD needs about 5 bytes per pixel of an image within `memory_limit` (a 12 Mpx photo of a phone about 65 MB, 24 Mpx
   about 125 MB); a larger uploaded image is rejected with a message, raise `memory_limit` for large photos
 * configure your web server not to run scripts in the upload directory anyway
+* iframes in the content (embedded maps, videos) are kept without `sandbox`, so that they work on the website; Jodit
+  removes their `srcdoc` and `javascript:` URLs. `cleanHTML: {sandboxIframesInContent: true}` in the options adds
+  `sandbox=""` to them (except YouTube and Vimeo videos), it is saved with the content
+* the editor is not a sanitizer: sanitize HTML from users you do not trust on the server (e.g. with
+  `symfony/html-sanitizer`)
 
 #### Migration from CKEditor + CKFinder
 

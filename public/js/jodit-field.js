@@ -46,11 +46,17 @@
 
     // Forms which warn about unsaved changes (e.g. DirtyForm of EasyAdmin) watch "change" and "input" events. Jodit
     // normalizes the HTML when it starts (e.g. "&iacute;" to "í") and fires "change", so the warning would appear even
-    // if nothing was edited. These events are stopped (in the capture phase) while the value is the starting one.
+    // if nothing was edited. These events are stopped (in the capture phase) while the value is the starting one, until
+    // it is edited: then all of them pass, also when the value is returned to the starting one.
     ['change', 'input'].forEach(function (type) {
         document.addEventListener(type, function (e) {
-            if (startValues.has(e.target) && e.target.value === startValues.get(e.target)) {
+            if (!startValues.has(e.target)) {
+                return;
+            }
+            if (e.target.value === startValues.get(e.target)) {
                 e.stopPropagation();
+            } else {
+                startValues.delete(e.target);
             }
         }, true);
     });
@@ -285,8 +291,10 @@
             // Plain textarea for the HTML source and no beautifier: nothing is downloaded from a CDN
             sourceEditor: 'area',
             beautifyHTML: false,
-            // Jodit removes all iframes except YouTube and Vimeo videos (and sandboxes the rest), so e.g. embedded
-            // maps would be lost on save. Keep them, as CKEditor did.
+            // Jodit removes iframes (denyTags) and adds sandbox="" to those it keeps, except YouTube and Vimeo videos:
+            // it would be saved, embedded maps and the like would stop working on the website. Iframes are kept as
+            // they are; Jodit still removes their srcdoc and javascript: URLs (safeJavaScriptLink), so they cannot run
+            // scripts on the domain of the administration.
             cleanHTML: {
                 denyTags: 'script,object,embed',
                 sandboxIframesInContent: false,
