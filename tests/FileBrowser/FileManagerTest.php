@@ -160,6 +160,32 @@ class FileManagerTest extends TestCase
         self::assertTrue($files[0]['isImage']);
     }
 
+    public function testAnImageWhichCannotBeReadLeavesNothingInTheFolder(): void
+    {
+        try {
+            // A valid header (800 × 200 px, it would be downscaled) with damaged data
+            $this->upload('broken.png', substr(self::png(800, 200), 0, 33) . str_repeat("\0", 100));
+            self::fail('The broken image was uploaded.');
+        } catch (FileBrowserException $e) {
+            self::assertSame('The file "broken.png" is not a valid image.', $e->getFullMessage());
+        }
+
+        self::assertSame([], array_values(array_diff((array)scandir($this->root), ['.', '..'])));
+    }
+
+    public function testAnimatedWebpImagesAreUploadedAsTheyAre(): void
+    {
+        // GD cannot read animated WebP images, this one (800 × 200 px) would be downscaled otherwise
+        $manager = new FileManager($this->root, '/files/', ['webp'], 0, new ImageProcessor(), 400, 300, 50);
+        $content = (string)file_get_contents(__DIR__ . '/../Fixtures/animated.webp');
+        $file = tempnam(sys_get_temp_dir(), 'jodit');
+        file_put_contents($file, $content);
+
+        self::assertSame(['name' => 'animated.webp', 'isImage' => true], $manager->upload('', new UploadedFile($file, 'animated.webp', null, null, true)));
+        self::assertSame($content, file_get_contents($this->root . '/animated.webp'));
+        self::assertArrayNotHasKey('thumb', $manager->listFiles('')[0]);
+    }
+
     public function testRenameKeepsTheExtension(): void
     {
         $this->upload('report.pdf', '%PDF-1.4');

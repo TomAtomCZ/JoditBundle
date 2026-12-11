@@ -67,14 +67,20 @@ class ImageProcessor
 
     /**
      * Downscales the image to fit into the size (0 = no limit), the ratio is kept. Animated GIFs are not downscaled
-     * (GD would keep only the first frame) unless $animated is false.
+     * (GD would keep only the first frame) unless $animated is false, animated WebP images never (GD cannot read them).
      *
-     * @return bool false if the image is not larger, it cannot be processed or it is an animated GIF
+     * @return bool false if the image is not larger, it cannot be processed or it is animated
+     *
+     * @throws InvalidImageException GD cannot read the image
+     * @throws FileBrowserException The image cannot be saved
      */
     public function fit(string $source, string $target, int $maxWidth, int $maxHeight, bool $animated = true): bool
     {
         $info = $this->getInfo($source);
         if ($info === null || !$this->supports($info['type'])) {
+            return false;
+        }
+        if ($info['type'] === 'webp' && $this->isAnimatedWebp($source)) {
             return false;
         }
         if ($animated && $info['type'] === 'gif' && $this->isAnimatedGif($source)) {
@@ -141,7 +147,7 @@ class ImageProcessor
         if ($info === null) {
             throw new FileBrowserException('The file is not a valid image.');
         }
-        if (!$this->supports($info['type'])) {
+        if (!$this->supports($info['type']) || ($info['type'] === 'webp' && $this->isAnimatedWebp($file))) {
             throw new FileBrowserException('Images of this type cannot be edited.');
         }
         if (!$this->hasMemoryFor($info['width'], $info['height'])) {
@@ -163,7 +169,7 @@ class ImageProcessor
             default => false,
         };
         if (!$image instanceof \GdImage) {
-            throw new FileBrowserException('The file is not a valid image.');
+            throw new InvalidImageException('The file is not a valid image.');
         }
 
         return $type === 'jpeg' ? $this->applyOrientation($image, $this->getOrientation($file)) : $image;
@@ -272,6 +278,14 @@ class ImageProcessor
 
         // More than one frame: graphic control extensions followed by an image or another extension
         return preg_match_all('#\x00\x21\xF9\x04.{4}\x00[\x2C\x21]#s', $content) > 1;
+    }
+
+    private function isAnimatedWebp(string $file): bool
+    {
+        $header = (string)@file_get_contents($file, false, null, 0, 21);
+
+        // The extended format (a VP8X chunk first) with the animation flag
+        return \strlen($header) === 21 && substr($header, 12, 4) === 'VP8X' && (\ord($header[20]) & 0x02) !== 0;
     }
 
     private static function typeName(int $imageType): ?string

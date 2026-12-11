@@ -273,16 +273,25 @@ class FileManager
         }
 
         $name = $this->uniqueName($directory, $name);
+        // A large image is downscaled from the uploaded file into the folder: when GD cannot read it, nothing is left
+        // in the folder
         try {
-            $file->move($directory, $name);
-        } catch (\Throwable $e) {
+            $downscaled = $image !== null && $this->needsDownscale($image)
+                && $this->images->fit($file->getPathname(), $directory . '/' . $name, $this->maxImageWidth, $this->maxImageHeight);
+        } catch (InvalidImageException $e) {
+            throw new FileBrowserException('The file "%name%" is not a valid image.', ['%name%' => $originalName], $e);
+        } catch (FileBrowserException $e) {
             throw new FileBrowserException('The file "%name%" cannot be saved.', ['%name%' => $originalName], $e);
+        }
+        if (!$downscaled) {
+            try {
+                $file->move($directory, $name);
+            } catch (\Throwable $e) {
+                throw new FileBrowserException('The file "%name%" cannot be saved.', ['%name%' => $originalName], $e);
+            }
         }
 
         if ($image !== null) {
-            if ($this->needsDownscale($image)) {
-                $this->images->fit($directory . '/' . $name, $directory . '/' . $name, $this->maxImageWidth, $this->maxImageHeight);
-            }
             $this->thumbnail($directory, $name, true);
         }
 
