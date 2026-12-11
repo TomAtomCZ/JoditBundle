@@ -72,6 +72,11 @@ class ConnectorController
         $action = '';
         try {
             $this->checkCsrfToken($request);
+            // The connector does not write to the session: it is released, so other requests of the user (Jodit sends
+            // some at once) do not wait for it while files are uploaded or thumbnails are made
+            if ($request->hasSession() && $request->getSession()->isStarted()) {
+                $request->getSession()->save();
+            }
             $this->checkRequestSize($request);
 
             $action = (string)($request->request->get('action') ?? $request->query->get('action', ''));
