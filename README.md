@@ -67,7 +67,8 @@ tom_atom_jodit:
         base_url: '/uploads/jodit/'
         # Only users granted this role (or another isGranted attribute) upload and browse files
         role: ROLE_ADMIN
-        # Maximum size of an uploaded file, 0 = only the limits of PHP (upload_max_filesize, post_max_size)
+        # Maximum size of an uploaded file in bytes or with K, M or G (not "MB"), 0 = only the limits of PHP
+        # (upload_max_filesize, post_max_size)
         max_file_size: 32M
         # Default: images, documents, archives, audio and video. Scripts, HTML, SVG, XML and the like
         # are never allowed (an error is reported if configured).
