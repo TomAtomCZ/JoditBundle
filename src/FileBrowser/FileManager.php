@@ -532,7 +532,7 @@ class FileManager
             if ($rootPath === false) {
                 throw new \RuntimeException(sprintf('The root directory "%s" of the Jodit file browser does not exist.', $this->root));
             }
-            $this->rootPath = rtrim($rootPath, '/');
+            $this->rootPath = rtrim(self::slashes($rootPath), '/');
         }
 
         return $this->rootPath;
@@ -544,9 +544,21 @@ class FileManager
     private function isInsideRoot(string $path): bool
     {
         $realPath = realpath($path);
+        if ($realPath === false) {
+            return false;
+        }
+        $realPath = self::slashes($realPath);
         $root = $this->getRootPath();
 
-        return $realPath !== false && ($realPath === $root || str_starts_with($realPath, $root . '/'));
+        return $realPath === $root || str_starts_with($realPath, $root . '/');
+    }
+
+    /**
+     * Paths with "/" (realpath() gives "\" on Windows, PHP accepts both there). Elsewhere "\" is a character of names.
+     */
+    private static function slashes(string $path): string
+    {
+        return \DIRECTORY_SEPARATOR === '\\' ? str_replace('\\', '/', $path) : $path;
     }
 
     private function isAllowedFile(string $name): bool
