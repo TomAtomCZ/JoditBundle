@@ -667,16 +667,20 @@ class FileManager
     }
 
     /**
-     * Saves the uploaded file over the empty file of its name. A large image is downscaled from the uploaded file:
-     * when GD cannot read it, nothing else is saved.
+     * Saves the uploaded file over the empty file of its name. A large image is downscaled from the uploaded file,
+     * a JPEG photo is saved without its metadata (the location where it was taken…): when GD cannot read the image,
+     * nothing else is saved.
      *
      * @param array{width: int, height: int, type: string, orientation: int}|null $image
      */
     private function save(UploadedFile $file, string $directory, string $name, ?array $image, string $originalName): void
     {
         try {
-            $saved = $image !== null && $this->getDownscaledSize($image) !== null
-                && $this->images->fit($file->getPathname(), $directory . '/' . $name, $this->maxImageWidth, $this->maxImageHeight);
+            $saved = $image !== null && (
+                ($this->getDownscaledSize($image) !== null
+                    && $this->images->fit($file->getPathname(), $directory . '/' . $name, $this->maxImageWidth, $this->maxImageHeight))
+                || $this->images->removeMetadata($file->getPathname(), $directory . '/' . $name)
+            );
         } catch (InvalidImageException $e) {
             throw new FileBrowserException('The file "%name%" is not a valid image.', ['%name%' => $originalName], $e);
         } catch (FileBrowserException $e) {

@@ -191,6 +191,9 @@ html .jodit-dialog_theme_dark {
   of a file cannot be changed by renaming
 * uploaded images must be valid images of an allowed type (the extension follows the detected type), other files must
   not contain HTML (the check of CKFinder), only the allowed extensions are accepted
+* uploaded JPEG photos are published without their metadata (EXIF, XMP, IPTC: the location where they were taken, the
+  camera…): GD saves them again (with `quality`, the EXIF orientation applied, no color profile), JPEG images
+  without metadata are kept as they are; without GD, photos keep their metadata
 * thumbnails are in a `_thumbs` folder in each folder, they are made when the file browser lists the folder (only of
   images larger than `thumbnail_size`, the smaller ones are shown themselves)
 * GD needs about 5 bytes per pixel of an image within `memory_limit` (a 12 Mpx photo of a phone about 65 MB, 24 Mpx

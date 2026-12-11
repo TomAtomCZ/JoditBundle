@@ -150,6 +150,28 @@ class ImageProcessor
     }
 
     /**
+     * Saves the JPEG again without its metadata (EXIF, XMP and IPTC: the location where a photo was taken, the
+     * camera…), the EXIF orientation is applied to it
+     *
+     * @return bool false if it is not a JPEG with metadata or it cannot be processed
+     *
+     * @throws InvalidImageException GD cannot read the image
+     * @throws FileBrowserException The image cannot be saved
+     */
+    public function removeMetadata(string $source, string $target): bool
+    {
+        $info = $this->getInfo($source);
+        if ($info === null || $info['type'] !== 'jpeg' || !$this->supports('jpeg') || !$this->hasMetadata($source)
+            || !$this->hasMemoryFor($info)) {
+            return false;
+        }
+
+        $this->save($this->load($source, $info), $target, 'jpeg');
+
+        return true;
+    }
+
+    /**
      * Resizes the image to exactly this size
      */
     public function resize(string $source, string $target, int $width, int $height): void
@@ -338,6 +360,41 @@ class ImageProcessor
     private static function isRotated(int $orientation): bool
     {
         return \in_array($orientation, [3, 5, 6, 7, 8], true);
+    }
+
+    /**
+     * Whether the JPEG has EXIF or XMP (APP1 segments) or IPTC (APP13) before the image data
+     */
+    private function hasMetadata(string $file): bool
+    {
+        $handle = @fopen($file, 'rb');
+        if ($handle === false) {
+            return false;
+        }
+
+        try {
+            if (fread($handle, 2) !== "\xFF\xD8") {
+                return false;
+            }
+            while (\strlen($segment = (string)fread($handle, 4)) === 4 && $segment[0] === "\xFF") {
+                $marker = \ord($segment[1]);
+                if ($marker === 0xE1 || $marker === 0xED) {
+                    return true;
+                }
+                // The start of the image data or the end
+                if ($marker === 0xDA || $marker === 0xD9) {
+                    return false;
+                }
+                $length = (int)unpack('n', $segment, 2)[1];
+                if ($length < 2 || fseek($handle, $length - 2, SEEK_CUR) !== 0) {
+                    return false;
+                }
+            }
+
+            return false;
+        } finally {
+            fclose($handle);
+        }
     }
 
     private function isAnimatedGif(string $file): bool

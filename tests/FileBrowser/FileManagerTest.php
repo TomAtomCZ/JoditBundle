@@ -196,6 +196,24 @@ class FileManagerTest extends TestCase
         self::assertSame([50, 13], \array_slice(getimagesize($this->root . '/_thumbs/broken.png'), 0, 2));
     }
 
+    public function testTheMetadataOfPhotosIsRemoved(): void
+    {
+        if (!(new ImageProcessor())->supports('jpeg')) {
+            self::markTestSkipped('GD cannot read and write JPEG images.');
+        }
+
+        // 300 × 200 px with an EXIF orientation: shown 200 × 300 px, not downscaled
+        $this->upload('photo.jpg', ImageProcessorTest::jpeg(300, 200, 6));
+        $content = (string)file_get_contents($this->root . '/photo.jpg');
+        self::assertStringNotContainsString("Exif\0\0", $content);
+        self::assertSame([200, 300], \array_slice((array)getimagesize($this->root . '/photo.jpg'), 0, 2));
+
+        // Without metadata, it is kept as it is
+        $plain = (string)file_get_contents($this->root . '/photo.jpg');
+        $this->upload('plain.jpg', $plain);
+        self::assertSame($plain, file_get_contents($this->root . '/plain.jpg'));
+    }
+
     public function testAnImageWhichCannotBeReadLeavesNothingInTheFolder(): void
     {
         try {
