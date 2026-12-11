@@ -284,23 +284,14 @@ class FileManager
             }
         }
 
-        $name = $this->uniqueName($directory, $name);
-        // A large image is downscaled from the uploaded file into the folder: when GD cannot read it, nothing is left
-        // in the folder
+        $name = $this->reserveName($directory, $name)
+            ?? throw new FileBrowserException('The file "%name%" cannot be saved.', ['%name%' => $originalName]);
         try {
-            $downscaled = $image !== null && $this->getDownscaledSize($image) !== null
-                && $this->images->fit($file->getPathname(), $directory . '/' . $name, $this->maxImageWidth, $this->maxImageHeight);
-        } catch (InvalidImageException $e) {
-            throw new FileBrowserException('The file "%name%" is not a valid image.', ['%name%' => $originalName], $e);
+            $this->save($file, $directory, $name, $image, $originalName);
         } catch (FileBrowserException $e) {
-            throw new FileBrowserException('The file "%name%" cannot be saved.', ['%name%' => $originalName], $e);
-        }
-        if (!$downscaled) {
-            try {
-                $file->move($directory, $name);
-            } catch (\Throwable $e) {
-                throw new FileBrowserException('The file "%name%" cannot be saved.', ['%name%' => $originalName], $e);
-            }
+            // The empty file which reserved the name
+            @unlink($directory . '/' . $name);
+            throw $e;
         }
 
         if ($image !== null) {
@@ -647,15 +638,58 @@ class FileManager
         return $position === false ? ['', $path] : [substr($path, 0, $position), substr($path, $position + 1)];
     }
 
-    private function uniqueName(string $directory, string $name): string
+    /**
+     * A free name in the directory ("-1", "-2"… is added), it is taken by an empty file at once: uploads of the same
+     * name at the same time get different names
+     *
+     * @return string|null null if no file can be created in the directory
+     */
+    private function reserveName(string $directory, string $name): ?string
     {
         $baseName = pathinfo($name, PATHINFO_FILENAME);
         $extension = pathinfo($name, PATHINFO_EXTENSION);
-        for ($i = 1; file_exists($directory . '/' . $name) || is_link($directory . '/' . $name); ++$i) {
+        for ($i = 1; $i <= 10000; ++$i) {
+            $path = $directory . '/' . $name;
+            // "x" fails if the file exists, but it creates the missing target of a symbolic link
+            $handle = is_link($path) ? false : @fopen($path, 'x');
+            if ($handle !== false) {
+                fclose($handle);
+
+                return $name;
+            }
+            if (!file_exists($path) && !is_link($path)) {
+                return null;
+            }
             $name = $baseName . '-' . $i . '.' . $extension;
         }
 
-        return $name;
+        return null;
+    }
+
+    /**
+     * Saves the uploaded file over the empty file of its name. A large image is downscaled from the uploaded file:
+     * when GD cannot read it, nothing else is saved.
+     *
+     * @param array{width: int, height: int, type: string, orientation: int}|null $image
+     */
+    private function save(UploadedFile $file, string $directory, string $name, ?array $image, string $originalName): void
+    {
+        try {
+            $saved = $image !== null && $this->getDownscaledSize($image) !== null
+                && $this->images->fit($file->getPathname(), $directory . '/' . $name, $this->maxImageWidth, $this->maxImageHeight);
+        } catch (InvalidImageException $e) {
+            throw new FileBrowserException('The file "%name%" is not a valid image.', ['%name%' => $originalName], $e);
+        } catch (FileBrowserException $e) {
+            throw new FileBrowserException('The file "%name%" cannot be saved.', ['%name%' => $originalName], $e);
+        }
+
+        if (!$saved) {
+            try {
+                $file->move($directory, $name);
+            } catch (\Throwable $e) {
+                throw new FileBrowserException('The file "%name%" cannot be saved.', ['%name%' => $originalName], $e);
+            }
+        }
     }
 
     private function rename(string $source, string $target, string $name): void

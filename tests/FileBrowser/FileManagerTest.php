@@ -119,6 +119,17 @@ class FileManagerTest extends TestCase
         self::assertSame('file.txt', $this->upload('<>.txt', 'text')['name']);
     }
 
+    public function testUploadsDoNotOverwriteFilesOrLinks(): void
+    {
+        file_put_contents($this->root . '/logo.png', 'existing');
+        symlink($this->root . '/missing.png', $this->root . '/logo-1.png');
+
+        self::assertSame('logo-2.png', $this->upload('logo.png', self::png(10, 10))['name']);
+        self::assertSame('existing', file_get_contents($this->root . '/logo.png'));
+        self::assertSame([10, 10], \array_slice((array)getimagesize($this->root . '/logo-2.png'), 0, 2));
+        self::assertFileDoesNotExist($this->root . '/missing.png');
+    }
+
     #[DataProvider('rejectedUploads')]
     public function testUploadsAreChecked(string $name, string $content, string $message): void
     {
