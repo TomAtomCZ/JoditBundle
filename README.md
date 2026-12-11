@@ -140,7 +140,8 @@ With `include_assets: false`, add the assets to your layout (it prints them only
 ```
 
 `public/js/jodit-field.js` starts an editor for every `textarea[data-jodit]`, also for fields added later (form
-collections, AJAX). Events on the textarea (they bubble):
+collections, AJAX, pages of [Turbo Drive](https://turbo.hotwired.dev/)), and destroys the editors of removed fields
+(before Turbo caches a page too). Events on the textarea (they bubble):
 
 ```js
 document.addEventListener('jodit:before-init', (e) => {

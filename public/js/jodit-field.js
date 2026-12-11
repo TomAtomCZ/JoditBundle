@@ -1,6 +1,7 @@
 /**
  * Jodit rich text editor (https://xdsoft.net/jodit/) of the TomAtom\JoditBundle\Form\Type\JoditType fields: every
- * textarea[data-jodit] of the page, also those added later (e.g. items of form collections).
+ * textarea[data-jodit] of the page, also those added later (e.g. items of form collections, pages of Turbo Drive).
+ * Editors of removed fields are destroyed.
  *
  * data-jodit: {"options": {Jodit options of the field}, "locale": "cs", "fileBrowser": {"url", "csrfToken"} or null}
  *
@@ -87,6 +88,14 @@
         });
     }
 
+    // Turbo keeps a copy of the page to show it again (e.g. by the back button): the copy gets the plain fields, their
+    // editors start again when it is shown
+    document.addEventListener('turbo:before-cache', function () {
+        for (let i = editors.length - 1; i >= 0; i--) {
+            destroyEditor(i);
+        }
+    });
+
     onReady(function () {
         if (typeof Jodit === 'undefined') {
             console.error('The Jodit editor is not loaded, rich text fields are edited as plain text.');
@@ -95,25 +104,40 @@
 
         initEditors(document);
 
-        // Fields added later (form collections, forms loaded by AJAX)
+        // The color scheme of the page may be switched without a reload
+        let themedBody = null;
+        const themeObserver = new MutationObserver(function () {
+            editors.forEach(applyTheme);
+        });
+        const watchTheme = function () {
+            if (themedBody !== document.body) {
+                themedBody = document.body;
+                themeObserver.disconnect();
+                [document.documentElement, document.body].forEach(function (element) {
+                    themeObserver.observe(element, {attributes: true, attributeFilter: ['class', 'data-bs-theme']});
+                });
+            }
+        };
+        watchTheme();
+
+        // Fields added later (form collections, forms loaded by AJAX) and removed. The whole document is observed:
+        // Turbo replaces the body by the one of the next page.
         new MutationObserver(function (mutations) {
+            if (mutations.some(function (mutation) {
+                return mutation.removedNodes.length > 0;
+            })) {
+                destroyDetachedEditors();
+            }
             mutations.forEach(function (mutation) {
                 mutation.addedNodes.forEach(function (node) {
-                    if (node.nodeType === Node.ELEMENT_NODE
+                    if (node.nodeType === Node.ELEMENT_NODE && node.isConnected
                         && (node.matches('textarea[data-jodit]') || node.querySelector('textarea[data-jodit]'))) {
                         initEditors(node.matches('textarea[data-jodit]') ? node.parentNode : node);
                     }
                 });
             });
-        }).observe(document.body, {childList: true, subtree: true});
-
-        // The color scheme of the page may be switched without a reload
-        const themeObserver = new MutationObserver(function () {
-            editors.forEach(applyTheme);
-        });
-        [document.documentElement, document.body].forEach(function (element) {
-            themeObserver.observe(element, {attributes: true, attributeFilter: ['class', 'data-bs-theme']});
-        });
+            watchTheme();
+        }).observe(document.documentElement, {childList: true, subtree: true});
     });
 
     function onReady(callback) {
@@ -125,7 +149,9 @@
     }
 
     function initEditors(root) {
-        if (typeof Jodit === 'undefined' || !root || !root.querySelectorAll) {
+        // Not in the copy of the page Turbo shows until the page is loaded, it is replaced soon
+        if (typeof Jodit === 'undefined' || !root || !root.querySelectorAll
+            || document.documentElement.hasAttribute('data-turbo-preview')) {
             return;
         }
         root.querySelectorAll('textarea[data-jodit]').forEach(function (textarea) {
@@ -138,6 +164,28 @@
                 }
             }
         });
+    }
+
+    /**
+     * Editors of fields removed from the page (items of collections, the body replaced by Turbo): their listeners and
+     * memory are released, a field added again gets a new editor
+     */
+    function destroyDetachedEditors() {
+        for (let i = editors.length - 1; i >= 0; i--) {
+            if (!editors[i].element.isConnected) {
+                destroyEditor(i);
+            }
+        }
+    }
+
+    function destroyEditor(index) {
+        const editor = editors.splice(index, 1)[0];
+        initialized.delete(editor.element);
+        try {
+            editor.destruct();
+        } catch (e) {
+            console.error('The Jodit editor of the field ' + editor.element.name + ' cannot be destroyed', e);
+        }
     }
 
     /**
